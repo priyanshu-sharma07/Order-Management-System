@@ -1,16 +1,18 @@
 package com.soulwil.orderservice.service;
 
+import com.soulwil.orderservice.client.ProductFeignClient;
+//import com.soulwil.orderservice.client.ProductRestClient;
 import com.soulwil.orderservice.dto.request.OrderItemRequest;
 import com.soulwil.orderservice.dto.request.OrderRequest;
 import com.soulwil.orderservice.dto.response.OrderItemResponse;
 import com.soulwil.orderservice.dto.response.OrderResponse;
+import com.soulwil.orderservice.dto.response.ProductResponse;
 import com.soulwil.orderservice.entity.Order;
 import com.soulwil.orderservice.entity.OrderItem;
 import com.soulwil.orderservice.enums.OrderStatus;
 import com.soulwil.orderservice.exception.OrderNotFoundException;
 import com.soulwil.orderservice.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
-import org.apache.coyote.Response;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +27,10 @@ public class OrderService {
 
     private final OrderRepository orderRepository;
 
+//    private final ProductRestClient productRestClient;
+
+    private final ProductFeignClient productFeignClient;
+
     @Transactional
     public OrderResponse createOrder(OrderRequest request) {
         Order order = new Order();
@@ -35,12 +41,14 @@ public class OrderService {
         BigDecimal totalAmount = BigDecimal.ZERO;
 
         for (OrderItemRequest itemRequest : request.items()) {
+            ProductResponse product = productFeignClient.getProductById(itemRequest.productId());
             OrderItem item = new OrderItem();
+
             item.setProductId(itemRequest.productId());
             item.setQuantity(itemRequest.quantity());
-            item.setUnitPrice(itemRequest.unitPrice());
-            BigDecimal lineTotal = itemRequest.unitPrice()
-                    .multiply(BigDecimal.valueOf(itemRequest.quantity()));
+            BigDecimal unitPrice = product.price();
+            BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(itemRequest.quantity()));
+            item.setUnitPrice(unitPrice);
             item.setLineTotal(lineTotal);
             order.addItem(item);
             totalAmount = totalAmount.add(lineTotal);
